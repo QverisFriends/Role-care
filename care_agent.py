@@ -7,7 +7,9 @@ from qveris import Agent, Message
 from qveris.config import AgentConfig, QverisConfig
 from openai.types.chat import ChatCompletionToolParam
 from email_tool import send_email
+import dotenv
 
+dotenv.load_dotenv()
 
 # 定义邮件发送工具的 schema
 EMAIL_TOOL_DEF: ChatCompletionToolParam = {
@@ -20,20 +22,14 @@ EMAIL_TOOL_DEF: ChatCompletionToolParam = {
             "properties": {
                 "recipient_email": {
                     "type": "string",
-                    "description": "收件人的邮箱地址"
+                    "description": "收件人的邮箱地址",
                 },
-                "subject": {
-                    "type": "string",
-                    "description": "邮件主题"
-                },
-                "body": {
-                    "type": "string",
-                    "description": "邮件正文内容"
-                }
+                "subject": {"type": "string", "description": "邮件主题"},
+                "body": {"type": "string", "description": "邮件正文内容"},
             },
-            "required": ["recipient_email", "subject", "body"]
-        }
-    }
+            "required": ["recipient_email", "subject", "body"],
+        },
+    },
 }
 
 
@@ -79,7 +75,7 @@ def build_care_prompt(
     location: str,
     recipient_email: str,
     tone: str = "温暖关切",
-    care_topics: str = "天气变化、健康饮食"
+    care_topics: str = "天气变化、健康饮食",
 ) -> str:
     """
     构建关怀提示词模板
@@ -158,16 +154,13 @@ def build_care_prompt(
 def init_care_agent(care_prompt: str):
     """初始化关怀 Agent"""
     config = QverisConfig()
-    agent_config = AgentConfig(
-        model="gpt-5-mini",
-        additional_system_prompt=care_prompt
-    )
+    agent_config = AgentConfig(model="gpt-5-mini", additional_system_prompt=care_prompt)
 
     agent = Agent(
         config=config,
         agent_config=agent_config,
         extra_tools=[EMAIL_TOOL_DEF],
-        extra_tool_handler=extra_tool_handler
+        extra_tool_handler=extra_tool_handler,
     )
 
     return agent
@@ -176,11 +169,7 @@ def init_care_agent(care_prompt: str):
 # 主应用
 def main():
     # 页面配置
-    st.set_page_config(
-        page_title="角色关怀助手",
-        page_icon="💝",
-        layout="centered"
-    )
+    st.set_page_config(page_title="角色关怀助手", page_icon="💝", layout="centered")
 
     st.title("💝 角色关怀助手")
     st.caption("一个贴心的AI助手，帮你向关心的人发送温暖关怀")
@@ -223,7 +212,7 @@ def main():
                 person_name = st.text_input(
                     "👤 关怀对象姓名 *",
                     placeholder="例如：小明",
-                    help="你想要关怀的人的名字"
+                    help="你想要关怀的人的名字",
                 )
 
             with col2:
@@ -231,19 +220,19 @@ def main():
                     "💞 与TA的关系",
                     value="家人",
                     placeholder="例如：朋友、家人、同事",
-                    help="你和关怀对象的关系"
+                    help="你和关怀对象的关系",
                 )
 
             location = st.text_input(
                 "📍 TA所在的地点 *",
                 placeholder="例如：北京、上海、成都",
-                help="关怀对象当前所在的城市或地区"
+                help="关怀对象当前所在的城市或地区",
             )
 
             recipient_email = st.text_input(
                 "📧 接收邮件的邮箱 *",
                 placeholder="example@email.com",
-                help="关怀邮件将发送到此邮箱"
+                help="关怀邮件将发送到此邮箱",
             )
 
             # 高级选项（可折叠）
@@ -251,21 +240,19 @@ def main():
                 tone = st.selectbox(
                     "💬 语气风格",
                     options=["温暖关切", "亲密温柔", "轻松幽默", "正式礼貌"],
-                    index=0
+                    index=0,
                 )
 
                 care_topics = st.text_input(
                     "🎯 关怀主题",
                     value="天气变化、健康饮食",
                     placeholder="例如：天气变化、健康饮食、工作休息",
-                    help="关怀邮件中想要提及的话题"
+                    help="关怀邮件中想要提及的话题",
                 )
 
             # 提交按钮
             submitted = st.form_submit_button(
-                "💌 生成并发送关怀邮件",
-                use_container_width=True,
-                type="primary"
+                "💌 生成并发送关怀邮件", use_container_width=True, type="primary"
             )
 
             if submitted:
@@ -275,15 +262,18 @@ def main():
                     # 保存信息到 session state
                     st.session_state.care_info = {
                         "person_name": person_name,
-                        "person_relation": person_relation if person_relation else "朋友",
+                        "person_relation": person_relation
+                        if person_relation
+                        else "朋友",
                         "location": location,
                         "recipient_email": recipient_email,
-                        "tone": tone if 'tone' in locals() else "温暖关切",
-                        "care_topics": care_topics if 'care_topics' in locals() else "天气变化、健康饮食"
+                        "tone": tone if "tone" in locals() else "温暖关切",
+                        "care_topics": care_topics
+                        if "care_topics" in locals()
+                        else "天气变化、健康饮食",
                     }
                     st.session_state.form_submitted = True
                     st.rerun()
-
 
     else:
         # 已提交表单，显示对话界面
@@ -293,9 +283,9 @@ def main():
         with st.container():
             st.markdown(f"""
             **📋 关怀信息总览**
-            - 👤 关怀对象：{care_info['person_name']} ({care_info['person_relation']})
-            - 📍 所在地点：{care_info['location']}
-            - 📧 接收邮箱：{care_info['recipient_email']}
+            - 👤 关怀对象：{care_info["person_name"]} ({care_info["person_relation"]})
+            - 📍 所在地点：{care_info["location"]}
+            - 📧 接收邮箱：{care_info["recipient_email"]}
             """)
 
             col1, col2 = st.columns([3, 1])
@@ -312,12 +302,12 @@ def main():
         if st.session_state.care_agent is None:
             # 构建关怀提示词
             care_prompt = build_care_prompt(
-                person_name=care_info['person_name'],
-                person_relation=care_info['person_relation'],
-                location=care_info['location'],
-                recipient_email=care_info['recipient_email'],
-                tone=care_info['tone'],
-                care_topics=care_info['care_topics']
+                person_name=care_info["person_name"],
+                person_relation=care_info["person_relation"],
+                location=care_info["location"],
+                recipient_email=care_info["recipient_email"],
+                tone=care_info["tone"],
+                care_topics=care_info["care_topics"],
             )
 
             # 初始化新的关怀 Agent
@@ -325,10 +315,9 @@ def main():
 
             # 创建初始消息
             initial_message = f"请为我的{care_info['person_relation']} {care_info['person_name']} 生成并发送关怀邮件。"
-            st.session_state.care_messages.append({
-                "role": "user",
-                "content": initial_message
-            })
+            st.session_state.care_messages.append(
+                {"role": "user", "content": initial_message}
+            )
 
         # 显示对话历史
         for message in st.session_state.care_messages:
@@ -350,12 +339,16 @@ def main():
                         messages = []
                         for msg in st.session_state.care_messages:
                             if msg["role"] in ["user", "assistant"]:
-                                messages.append(Message(role=msg["role"], content=msg["content"]))
+                                messages.append(
+                                    Message(role=msg["role"], content=msg["content"])
+                                )
 
                         assistant_response = ""
 
                         # 流式处理 Agent 响应
-                        async for event in st.session_state.care_agent.run(messages, stream=True):
+                        async for event in st.session_state.care_agent.run(
+                            messages, stream=True
+                        ):
                             if event.type == "content" and event.content:
                                 assistant_response += event.content
                                 message_placeholder.markdown(assistant_response + "▌")
@@ -366,7 +359,9 @@ def main():
 
                                 with tool_status_placeholder:
                                     # 默认收起工具调用日志
-                                    with st.status(f"🔧 正在调用工具: {tool_name}", expanded=False) as status:
+                                    with st.status(
+                                        f"🔧 正在调用工具: {tool_name}", expanded=False
+                                    ) as status:
                                         st.write("**参数:**")
                                         try:
                                             args_dict = json.loads(tool_args)
@@ -383,7 +378,10 @@ def main():
                                 with tool_status_placeholder:
                                     status_emoji = "✅" if not is_error else "❌"
                                     # 默认收起工具结果日志
-                                    with st.status(f"{status_emoji} 工具 {tool_name} 执行{'失败' if is_error else '成功'}", expanded=False) as status:
+                                    with st.status(
+                                        f"{status_emoji} 工具 {tool_name} 执行{'失败' if is_error else '成功'}",
+                                        expanded=False,
+                                    ) as status:
                                         st.write("**结果:**")
                                         st.json(result)
 
@@ -403,12 +401,10 @@ def main():
 
                     # 保存助手回复
                     if response:
-                        st.session_state.care_messages.append({
-                            "role": "assistant",
-                            "content": response
-                        })
+                        st.session_state.care_messages.append(
+                            {"role": "assistant", "content": response}
+                        )
                         st.rerun()
-
 
 
 if __name__ == "__main__":

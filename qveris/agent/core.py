@@ -50,6 +50,7 @@ from .memory import prune_tool_history
 # Called only when the tool call is NOT a built-in Qveris tool.
 ExtraToolHandler = Callable[[str, Dict[str, Any]], Awaitable[Any]]
 
+
 class Agent:
     """
     Qveris agent orchestrator.
@@ -82,6 +83,7 @@ class Agent:
         - A session id is created at construction time; call `new_session()` to reset it.
         - This class is safe to reuse across multiple conversations; pass your own `messages` list.
     """
+
     def __init__(
         self,
         config: Optional[QverisConfig] = None,
@@ -89,25 +91,25 @@ class Agent:
         llm_provider: Optional[LLMProvider] = None,
         extra_tools: Optional[List[ChatCompletionToolParam]] = None,
         extra_tool_handler: Optional[ExtraToolHandler] = None,
-        debug_callback: Optional[Callable[[str], None]] = None
+        debug_callback: Optional[Callable[[str], None]] = None,
     ):
         self.config = config or QverisConfig()
         self.agent_config = agent_config or AgentConfig()
-        
+
         # Setup API Client with debug callback
         self.client = QverisClient(self.config, debug_callback=debug_callback)
-        
+
         # Setup LLM Provider
         if llm_provider:
             self.llm = llm_provider
         else:
             # Fallback to internal OpenAI provider
             self.llm = OpenAIProvider()
-            
+
         self.tools: List[ChatCompletionToolParam] = [SEARCH_TOOL_DEF, EXECUTE_TOOL_DEF]
         if extra_tools:
             self.tools.extend(extra_tools)
-        
+
         # Handler for extra tools not built into Qveris
         self.extra_tool_handler = extra_tool_handler
 
@@ -115,9 +117,7 @@ class Agent:
         self.new_session()
 
     async def run(
-        self, 
-        messages: List[Message],
-        stream: bool = True
+        self, messages: List[Message], stream: bool = True
     ) -> AsyncGenerator[StreamEvent, None]:
         """
         Run the agent loop and yield events as they occur.
@@ -127,53 +127,55 @@ class Agent:
         yields a single `content` event for the assistant message.
 
         Tool calls are always surfaced as `tool_call` events, and tool executions as `tool_result`.
-        
+
         Args:
             messages: Conversation history (typically starts with `role="user"`).
             stream: If True, yields content as delta chunks (streaming).
                     If False, yields content as complete text (non-streaming).
-        
+
         Yields:
             StreamEvent objects for content, reasoning, reasoning_details, tool_call, tool_result,
             metrics, and error.
         """
         # 1. Setup Messages
         current_messages = [m.model_copy() for m in messages]
-        
+
         # Add System Prompt
         system_prompt = DEFAULT_SYSTEM_PROMPT
         if self.agent_config.additional_system_prompt:
-            system_prompt += '\n' + self.agent_config.additional_system_prompt
-        
+            system_prompt += "\n" + self.agent_config.additional_system_prompt
+
         if not current_messages or current_messages[0].role != "system":
             current_messages.insert(0, Message(role="system", content=system_prompt))
-        
+
         iteration = 0
         should_continue = True
         previous_messages_count = len(current_messages)
-        
+
         while should_continue and iteration < self.config.max_iterations:
             iteration += 1
-            
+
             # Prune history to save tokens if enabled
             messages_to_send = current_messages
             if self.config.enable_history_pruning:
-                messages_to_send = prune_tool_history(current_messages, previous_messages_count)
+                messages_to_send = prune_tool_history(
+                    current_messages, previous_messages_count
+                )
             previous_messages_count = len(messages_to_send)
 
             tool_calls: List[Dict[str, Any]] = []
             content_accumulated = ""
             reasoning_details_accumulated = []
-            
+
             try:
                 if stream:
                     # Streaming mode: yield delta chunks
                     llm_stream = self.llm.chat_stream(
                         messages=messages_to_send,
                         tools=self.tools,
-                        config=self.agent_config
+                        config=self.agent_config,
                     )
-                    
+
                     async for event in llm_stream:
                         if event.type in ["content", "reasoning"]:
                             yield event
@@ -194,44 +196,55 @@ class Agent:
                     response: ChatResponse = await self.llm.chat(
                         messages=messages_to_send,
                         tools=self.tools,
-                        config=self.agent_config
+                        config=self.agent_config,
                     )
-                    
+
                     # Yield complete content as single event
                     if response.content:
                         content_accumulated = response.content
                         yield StreamEvent(type="content", content=response.content)
-                    
+
                     # Capture reasoning_details for Gemini thought signatures
                     if response.reasoning_details:
                         reasoning_details_accumulated = response.reasoning_details
-                        yield StreamEvent(type="reasoning_details", details=response.reasoning_details)
-                    
+                        yield StreamEvent(
+                            type="reasoning_details", details=response.reasoning_details
+                        )
+
                     # Yield tool calls
                     if response.tool_calls:
                         for tc in response.tool_calls:
                             tool_calls.append(tc)
                             yield StreamEvent(type="tool_call", tool_call=tc)
-                    
+
                     # Yield metrics
                     if response.metrics:
                         yield StreamEvent(type="metrics", metrics=response.metrics)
-                        
+
             except httpx.TimeoutException as e:
                 yield StreamEvent(type="error", error=f"LLM request timed out: {e}")
                 return
             except httpx.ConnectError as e:
-                yield StreamEvent(type="error", error=f"Failed to connect to LLM service: {e}")
+                yield StreamEvent(
+                    type="error", error=f"Failed to connect to LLM service: {e}"
+                )
                 return
             except httpx.HTTPStatusError as e:
-                yield StreamEvent(type="error", error=f"LLM HTTP error {e.response.status_code}: {e.response.text[:200]}")
+                yield StreamEvent(
+                    type="error",
+                    error=f"LLM HTTP error {e.response.status_code}: {e.response.text[:200]}",
+                )
                 return
             except Exception as e:
                 error_type = type(e).__name__
                 if error_type in ("AuthenticationError", "APIKeyError"):
-                    yield StreamEvent(type="error", error=f"LLM authentication failed: {e}")
+                    yield StreamEvent(
+                        type="error", error=f"LLM authentication failed: {e}"
+                    )
                 elif error_type == "RateLimitError":
-                    yield StreamEvent(type="error", error=f"LLM rate limit exceeded: {e}")
+                    yield StreamEvent(
+                        type="error", error=f"LLM rate limit exceeded: {e}"
+                    )
                 elif error_type in ("APIConnectionError", "APITimeoutError"):
                     yield StreamEvent(type="error", error=f"LLM connection error: {e}")
                 else:
@@ -240,37 +253,43 @@ class Agent:
 
             # Handle tool calls
             if tool_calls:
-                current_messages.append(Message(
-                    role="assistant",
-                    content=content_accumulated if content_accumulated else None,
-                    tool_calls=tool_calls,
-                    # Preserve reasoning_details for Gemini thought signatures
-                    reasoning_details=reasoning_details_accumulated if reasoning_details_accumulated else None
-                ))
-                
+                current_messages.append(
+                    Message(
+                        role="assistant",
+                        content=content_accumulated if content_accumulated else None,
+                        tool_calls=tool_calls,
+                        # Preserve reasoning_details for Gemini thought signatures
+                        reasoning_details=reasoning_details_accumulated
+                        if reasoning_details_accumulated
+                        else None,
+                    )
+                )
+
                 for tc in tool_calls:
                     func_name = tc["function"]["name"]
                     func_args_str = tc["function"]["arguments"]
                     call_id = tc["id"]
-                    
+
                     try:
                         func_args = json.loads(func_args_str)
                     except json.JSONDecodeError:
                         error_msg = f"Invalid JSON arguments: {func_args_str}"
-                        current_messages.append(Message(
-                            role="tool",
-                            tool_call_id=call_id,
-                            name=func_name,
-                            content=json.dumps({"error": error_msg})
-                        ))
+                        current_messages.append(
+                            Message(
+                                role="tool",
+                                tool_call_id=call_id,
+                                name=func_name,
+                                content=json.dumps({"error": error_msg}),
+                            )
+                        )
                         yield StreamEvent(
                             type="tool_result",
                             tool_result={
                                 "call_id": call_id,
                                 "name": func_name,
                                 "result": {"error": error_msg},
-                                "is_error": True
-                            }
+                                "is_error": True,
+                            },
                         )
                         continue
 
@@ -278,14 +297,16 @@ class Agent:
                     result, is_error, handled = await self.client.handle_tool_call(
                         func_name=func_name,
                         func_args=func_args,
-                        session_id=self.session_id
+                        session_id=self.session_id,
                     )
-                    
+
                     # Handle extra tools if not a built-in Qveris tool
                     if not handled:
                         if self.extra_tool_handler:
                             try:
-                                result = await self.extra_tool_handler(func_name, func_args)
+                                result = await self.extra_tool_handler(
+                                    func_name, func_args
+                                )
                                 is_error = False
                             except Exception as e:
                                 result = {"error": str(e)}
@@ -301,19 +322,21 @@ class Agent:
                             "call_id": call_id,
                             "name": func_name,
                             "result": result,
-                            "is_error": is_error
-                        }
+                            "is_error": is_error,
+                        },
                     )
 
-                    current_messages.append(Message(
-                        role="tool",
-                        tool_call_id=call_id,
-                        name=func_name,
-                        content=json.dumps(result, default=str)
-                    ))
+                    current_messages.append(
+                        Message(
+                            role="tool",
+                            tool_call_id=call_id,
+                            name=func_name,
+                            content=json.dumps(result, default=str),
+                        )
+                    )
 
                 continue
-            
+
             else:
                 should_continue = False
 
@@ -329,7 +352,7 @@ class Agent:
             if event.type == "content":
                 content += event.content or ""
         return content
-    
+
     def new_session(self) -> str:
         """
         Create and set a new session id.

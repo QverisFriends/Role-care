@@ -53,6 +53,7 @@ from openai.types.chat import ChatCompletionToolParam
 from ..config import AgentConfig
 from ..types import ChatResponse, Message, StreamEvent
 
+
 class LLMProvider(Protocol):
     """
     Interface for LLM providers (OpenAI, Anthropic, local runtimes, etc.).
@@ -63,11 +64,12 @@ class LLMProvider(Protocol):
     - **tool-aware**: accept OpenAI-style tool schemas and surface tool calls when the model requests them
     - **eventful**: in streaming mode, yield `StreamEvent`s (content/tool_call/metrics...)
     """
+
     async def chat_stream(
-        self, 
-        messages: List[Message], 
+        self,
+        messages: List[Message],
         tools: List[ChatCompletionToolParam],
-        config: AgentConfig
+        config: AgentConfig,
     ) -> AsyncGenerator[StreamEvent, None]:
         """
         Stream chat completions from the LLM.
@@ -89,7 +91,7 @@ class LLMProvider(Protocol):
         self,
         messages: List[Message],
         tools: List[ChatCompletionToolParam],
-        config: AgentConfig
+        config: AgentConfig,
     ) -> ChatResponse:
         """
         Non-streaming chat completion from the LLM.
@@ -102,4 +104,3 @@ class LLMProvider(Protocol):
         - `ChatResponse.reasoning_details`: optional provider-specific data
         """
         ...
-

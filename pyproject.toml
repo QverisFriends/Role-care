@@ -15,8 +15,9 @@ dependencies = [
     "httpx>=0.25.0",
     "pydantic>=2.0.0",
     "pydantic-settings>=2.0.0",
-    "openai>=1.0.0",  # Default provider
+    "openai>=1.0.0", # Default provider
     "streamlit>=1.40.1",
+    "dotenv>=0.9.9",
 ]
 
 [project.optional-dependencies]
@@ -29,4 +30,9 @@ dev = [
 
 [tool.hatch.build.targets.wheel]
 packages = ["qveris"]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.14.13",
+]
 

@@ -29,16 +29,16 @@ def send_email(recipient_email: str, subject: str, body: str) -> Dict[str, Any]:
             return {
                 "success": False,
                 "error": "Missing email configuration",
-                "message": "请在环境变量中配置 SENDER_EMAIL 和 SENDER_PASSWORD"
+                "message": "请在环境变量中配置 SENDER_EMAIL 和 SENDER_PASSWORD",
             }
 
         # 创建邮件
         msg = MIMEMultipart()
-        msg['From'] = SENDER_EMAIL
-        msg['To'] = recipient_email
-        msg['Subject'] = subject
+        msg["From"] = SENDER_EMAIL
+        msg["To"] = recipient_email
+        msg["Subject"] = subject
 
-        msg.attach(MIMEText(body, 'plain'))
+        msg.attach(MIMEText(body, "plain"))
 
         # 发送
         with smtplib.SMTP(SMTP_SERVER, SMTP_PORT) as server:
@@ -50,14 +50,10 @@ def send_email(recipient_email: str, subject: str, body: str) -> Dict[str, Any]:
             "success": True,
             "message": f"邮件成功发送至 {recipient_email}",
             "recipient": recipient_email,
-            "subject": subject
+            "subject": subject,
         }
     except Exception as e:
-        return {
-            "success": False,
-            "error": str(e),
-            "message": f"邮件发送失败: {str(e)}"
-        }
+        return {"success": False, "error": str(e), "message": f"邮件发送失败: {str(e)}"}
 
 
 # 测试代码
@@ -65,6 +61,6 @@ if __name__ == "__main__":
     result = send_email(
         recipient_email="2024200827@buct.edu.cn",
         subject="Test Email",
-        body="This is a test email"
+        body="This is a test email",
     )
     print(result)
